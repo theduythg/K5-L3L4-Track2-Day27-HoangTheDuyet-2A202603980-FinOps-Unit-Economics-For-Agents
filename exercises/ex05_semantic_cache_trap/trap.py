@@ -52,8 +52,12 @@ def load_pairs(path=None) -> list[dict]:
 
 def score_pairs(pairs, embed_fn=embed):
     """Với mỗi cặp, trả về dict gồm mọi key cũ + "similarity" = cosine(embed(cached), embed(incoming))."""
-    # TODO 1
-    raise NotImplementedError("TODO 1: score_pairs")
+    scored = []
+    for pair in pairs:
+        cached = embed_fn(pair["cached"])
+        incoming = embed_fn(pair["incoming"])
+        scored.append({**pair, "similarity": cosine(cached, incoming)})
+    return scored
 
 
 def evaluate_threshold(scored, threshold, guard=None):
@@ -64,31 +68,46 @@ def evaluate_threshold(scored, threshold, guard=None):
         threshold, hits, true_hits (hit có same_answer=True), false_hits (hit có same_answer=False),
         hit_rate = hits / số cặp, false_hit_rate = false_hits / hits (0.0 nếu không có hit)
     """
-    # TODO 2
-    raise NotImplementedError("TODO 2: evaluate_threshold")
+    hits = true_hits = 0
+    for pair in scored:
+        if pair["similarity"] >= threshold and (
+            guard is None or guard(pair["cached"], pair["incoming"])
+        ):
+            hits += 1
+            true_hits += int(pair["same_answer"])
+
+    false_hits = hits - true_hits
+    return {
+        "threshold": threshold,
+        "hits": hits,
+        "true_hits": true_hits,
+        "false_hits": false_hits,
+        "hit_rate": hits / len(scored) if scored else 0.0,
+        "false_hit_rate": false_hits / hits if hits else 0.0,
+    }
 
 
 def sweep(scored, thresholds, guard=None):
     """evaluate_threshold cho từng ngưỡng, giữ nguyên thứ tự."""
-    # TODO 3
-    raise NotImplementedError("TODO 3: sweep")
+    return [evaluate_threshold(scored, threshold, guard) for threshold in thresholds]
 
 
 def extract_entities(text: str) -> frozenset[str]:
     """Lấy các "entity" quyết định đáp án: mọi từ có chứa chữ số.
 
     Ví dụ: "Đơn #48213 giao chưa?" -> {"48213"}; "Mã SALE50" -> {"SALE50"}.
-    Bỏ dấu "#" ở đầu và viết HOA để so sánh. Không có entity -> frozenset().
-    Gợi ý regex: r"#?\\w*\\d[\\w-]*"
+    Bỏ dấu "#" ở đầu và viết HOA để so sánh. Giữ dấu gạch nối bên trong mã,
+    ví dụ "#AB-123" -> {"AB-123"}. Không có entity -> frozenset().
     """
-    # TODO 4
-    raise NotImplementedError("TODO 4: extract_entities")
+    words = re.findall(r"\w+(?:-\w+)*", text)
+    return frozenset(
+        word.upper() for word in words if any(char.isdecimal() for char in word)
+    )
 
 
 def entity_guard(cached: str, incoming: str) -> bool:
     """Chỉ cho phép dùng cache khi hai câu có CÙNG tập entity."""
-    # TODO 5
-    raise NotImplementedError("TODO 5: entity_guard")
+    return extract_entities(cached) == extract_entities(incoming)
 
 
 if __name__ == "__main__":
